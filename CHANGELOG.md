@@ -1,8 +1,15 @@
 # Changelog
 
-## [0.1.0] - 2026-12-26
+## [0.0.1] - 2026-12-26
 
-- Initial project scaffolding
-- Add core package layout: case, expect, runner, judge, tracking, replay, storage, compare, report
-- Add CLI entry point: init, run, baseline
-- Add GitHub Actions CI and publish workflows
+First release.
+
+- `@case` and `expect()` with text, pattern, structured output, latency, cost and judge checks
+- Anthropic and OpenAI judges
+- `replayeval init`, `run`, `baseline`, `models` and `history`, with repeats and concurrency
+- Baseline comparison, with Markdown and HTML reports
+- Known failures, case timeouts and rate limit retries
+- Anthropic and OpenAI token tracking, and judge cost
+- Datasets, conversations, baseline similarity, retrieval and tool call checks
+- FastAPI request recording with masking, sampling and size limits
+- GitHub Action

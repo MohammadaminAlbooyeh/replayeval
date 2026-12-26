@@ -1,43 +1,78 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "replayeval"
-version = "0.1.0"
-description = "Replay, evaluate, and compare LLM test cases against baselines"
+version = "0.0.1"
+description = "Regression testing for LLM-powered Python applications"
 readme = "README.md"
-requires-python = ">=3.9"
-license = { text = "MIT" }
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "replayeval contributors" }]
-keywords = ["eval", "llm", "testing", "replay"]
+keywords = ["eval", "llm", "testing", "regression", "replay"]
 classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
-    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
     "Operating System :: OS Independent",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "pydantic>=2",
+    "rich",
+    "typer>=0.12",
+    "tomli; python_version < '3.11'",
 ]
 
-dependencies = [
-    "fastapi",
-    "pydantic",
-    "pytest",
-    "rich",
-    "typer",
-    "openai",
-    "anthropic",
-]
+[project.urls]
+Repository = "https://github.com/MohammadaminAlbooyeh/replayeval"
+Issues = "https://github.com/MohammadaminAlbooyeh/replayeval/issues"
+Changelog = "https://github.com/MohammadaminAlbooyeh/replayeval/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = [
-    "black",
-    "ruff",
-    "mypy",
-    "pytest-cov",
-]
+anthropic = ["anthropic>=1.0"]
+openai = ["openai>=1.99"]
+fastapi = ["fastapi"]
+all = ["replayeval[anthropic,openai,fastapi]"]
+dev = ["replayeval[all]", "black", "ruff", "mypy", "pytest", "pytest-cov", "httpx"]
 
 [project.scripts]
 replayeval = "replayeval.cli:main"
 
-[build-system]
-requires = ["setuptools>=61.0"]
-build-backend = "setuptools.build_meta"
-
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["replayeval*"]
+
+[tool.setuptools.package-data]
+replayeval = ["py.typed"]
+
+[tool.black]
+line-length = 100
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+# Listed explicitly so that a new ruff release cannot change what CI enforces.
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# typer reads annotations at runtime and documents Optional[...] options.
+"src/replayeval/cli.py" = ["UP045", "B008"]
+
+[tool.mypy]
+python_version = "3.10"
+
+[[tool.mypy.overrides]]
+module = "tomli"
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

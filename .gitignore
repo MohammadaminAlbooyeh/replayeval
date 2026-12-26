@@ -123,8 +123,9 @@ dmypy.json
 # Pyre type checker
 .pyre/
 
-# replayeval local storage
-.replayeval/
+# replayeval local storage (.replayeval/baseline.json is committed)
+**/.replayeval/runs/
+**/.replayeval/recordings/
 
 # OS
 .DS_Store
