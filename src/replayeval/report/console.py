@@ -13,6 +13,7 @@ _STYLES = {
     "failing": "red",
     "removed": "red",
     "degraded": "yellow",
+    "over_limit": "red",
     "known": "yellow",
 }
 
@@ -66,3 +67,7 @@ def print_report(rows: list[dict[str, Any]], console: Console | None = None) -> 
             console.print(f"\n[bold]{escape(row['name'])}[/bold]")
             for failure in row["now"]["failures"]:
                 console.print(f"  - {escape(failure)}")
+        if row["limits"]:
+            console.print(f"\n[bold]{escape(row['name'])}[/bold]")
+            for reason in row["limits"]:
+                console.print(f"  - {escape(reason)}")

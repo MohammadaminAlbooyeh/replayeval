@@ -27,6 +27,9 @@ class Config:
     retries: int = 2
     auto_track: bool = True
     keep_runs: int = 100
+    max_cost_increase: float | None = None
+    max_latency_increase: float | None = None
+    min_latency_delta: float = 0.5
     prices: dict[str, list[float]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -36,6 +39,9 @@ class Config:
             raise ValueError("min_pass_rate must be above 0 and at most 1")
         if self.timeout < 0 or self.retries < 0 or self.keep_runs < 1:
             raise ValueError("timeout and retries cannot be negative; keep_runs is at least 1")
+        limits = (self.max_cost_increase, self.max_latency_increase, self.min_latency_delta)
+        if any(v is not None and v < 0 for v in limits):
+            raise ValueError("cost and latency limits cannot be negative")
 
 
 def find_root(start: Path | None = None) -> Path:

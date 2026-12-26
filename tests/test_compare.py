@@ -2,10 +2,12 @@
 
 from pathlib import Path
 
+import pytest
 from typer.testing import CliRunner
 
 from replayeval.cli import app
 from replayeval.compare import compare, is_blocking
+from replayeval.config import Config
 from replayeval.report.markdown import generate_markdown_report
 
 
@@ -53,3 +55,43 @@ def test_cli_baseline_then_regression():
     result = runner.invoke(app, ["run", "--markdown", "report.md"])
     assert result.exit_code == 1, result.output
     assert "regressed" in Path("report.md").read_text()
+
+
+@pytest.mark.parametrize(
+    "before, now, status",
+    [
+        ((1.0, 1.0), (1.1, 1.0), "ok"),
+        ((1.0, 1.0), (1.3, 1.0), "over_limit"),
+        ((1.0, 1.0), (None, 1.0), "over_limit"),
+        ((None, 1.0), (5.0, 1.0), "ok"),
+        ((0.0, 1.0), (0.1, 1.0), "over_limit"),
+        ((1.0, 0.01), (1.0, 0.2), "ok"),  # big ratio, tiny difference
+        ((1.0, 1.0), (1.0, 2.0), "over_limit"),
+    ],
+)
+def test_cost_and_latency_limits(before, now, status):
+    def item(cost, seconds):
+        return {**summary(), "cost": cost, "seconds": seconds}
+
+    config = Config(max_cost_increase=0.2, max_latency_increase=0.5)
+    (row,) = compare({"c": item(*now)}, {"c": item(*before)}, config)
+    assert row["status"] == status
+    assert is_blocking([row]) is (status == "over_limit")
+    (unlimited,) = compare({"c": item(*now)}, {"c": item(*before)}, Config())
+    assert unlimited["status"] == "ok"
+
+
+def test_cli_fails_on_cost_increase():
+    runner = CliRunner()
+    template = (
+        "from replayeval import case, expect, record_usage\n@case()\ndef t():\n"
+        "    record_usage('m', 1, 1, cost_usd={})\n    expect('a').contains('a')\n"
+    )
+    Path("replayeval.toml").write_text("max_cost_increase = 0.1\n")
+    Path("eval_c.py").write_text(template.format(1.0))
+    assert runner.invoke(app, ["baseline"]).exit_code == 0
+    Path("eval_c.py").write_text(template.format(2.0))
+    result = runner.invoke(app, ["run", "--markdown", "r.md", "--html", "r.html"])
+    assert result.exit_code == 1, result.output
+    assert "cost rose" in result.output
+    assert "cost rose" in Path("r.md").read_text() and "cost rose" in Path("r.html").read_text()
