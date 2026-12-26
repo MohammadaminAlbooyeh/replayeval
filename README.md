@@ -10,13 +10,16 @@ reports the differences. It tests your application, not the language model on it
 LLM outputs vary from run to run, so exact-match tests are not enough, and checking changes
 by hand is slow and easy to skip.
 
-## Installation
+## Install
 
-Requires Python 3.10 or newer. Not yet published to PyPI, so install from a checkout:
+Requires Python 3.10 or newer. From a clone of this repository:
 
 ```bash
-pip install ".[all]"      # or ".", ".[anthropic]", ".[openai]", ".[fastapi]"
+pip install .                 # core
+pip install ".[anthropic]"    # also: ".[openai]", ".[fastapi]", or ".[all]"
 ```
+
+Once a release is on PyPI, `pip install replayeval` will work too. It is not there yet.
 
 ## Quick start
 
@@ -34,10 +37,20 @@ def test_refund(question):
     expect(answer).max_seconds(5)
 ```
 
+`judge()` needs the `anthropic` or `openai` extra and an API key; leave it out to run for free.
+
 ```bash
 replayeval init       # create replayeval.toml and an example
 replayeval baseline   # save the current behaviour
 replayeval run        # compare after a change
+```
+
+To try it without an API key, use the included example, which has a fake model:
+
+```bash
+pip install ".[fastapi]"
+cd examples/fastapi_chatbot
+replayeval run        # passes; edit the answer in app.py and run again to see a regression
 ```
 
 `run` exits with 0 when everything passes, 1 on a failure, a regression or a case that
@@ -46,6 +59,39 @@ disappeared, and 2 when it could not run. A case that makes no check fails.
 Commit `.replayeval/baseline.json` so that CI can compare against it. It contains your
 inputs and answers, so read it before committing. Run results and recordings are ignored
 by git.
+
+## GitHub Action
+
+```yaml
+name: replayeval
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  replayeval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt    # your application's dependencies
+      - uses: MohammadaminAlbooyeh/replayeval@main    # or pin a commit SHA
+        with:
+          working-directory: "."
+```
+
+The action sets up Python 3.12, installs replayeval, runs `replayeval run` in
+`working-directory` and writes the report to the job summary, also when the run fails.
+
+- Install your application's dependencies before it, on Python 3.12. It installs only the
+  core package, so add `anthropic` or `openai` to your requirements if you use them.
+- Pass API keys with `env:` on the action step. Pull requests from forks get no secrets.
+- Put a `replayeval.toml` in `working-directory`. Without one, the project root is the
+  nearest parent with `.git`, and every evaluation under it runs.
+- Commit that folder's `.replayeval/baseline.json`. Without it there is nothing to compare
+  with, and only failing checks fail the job.
+- To block merges, make the job a required status check in your branch protection rules.
 
 ## Checks
 
@@ -93,6 +139,9 @@ A case can override them: `@case("...", repeats=5, min_pass_rate=0.8, timeout=30
 The project root is the nearest folder with `replayeval.toml`, a baseline or `.git`, so you
 can run from any subfolder. With paths, `run` and `baseline` only touch those cases.
 
+The judge reads `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. For another provider, subclass
+`replayeval.judge.BaseJudge` and pass an instance to `replayeval.set_judge()`.
+
 ## Known failures, timeouts and retries
 
 ```python
@@ -136,9 +185,6 @@ cases_from_dataset("questions.csv", check)     # or .json, .jsonl
 
 Rows with an `id` use it as the case name. Pass `input_key="question"` to receive one
 column, and any `case()` option such as `repeats=3`.
-
-The judge reads `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. For another provider, subclass
-`replayeval.judge.BaseJudge` and pass an instance to `replayeval.set_judge()`.
 
 ## Cost tracking
 
@@ -219,24 +265,18 @@ text, and it does not cover every format. It also over-masks: any 9 to 15 digit 
 looks like a phone number. Check recordings before sharing them, pass your own `mask=`
 function if you need more, and make sure you are allowed to record your users' requests.
 
-## CI
-
-```yaml
-- run: replayeval run --markdown report.md
-- if: failure() || success()
-  run: cat report.md >> "$GITHUB_STEP_SUMMARY"
-```
-
-To block merges, mark this job as a required status check in your branch protection rules.
-To comment on the pull request, give the job `pull-requests: write` and run
-`gh pr comment ${{ github.event.pull_request.number }} --body-file report.md` with
-`GH_TOKEN` set.
-
 ## Limitations
 
-LLM judges can be wrong, so use code-based checks where possible. Passing tests reduce risk
-but do not guarantee correct answers in production. Judge checks send the question and
-answer to the model provider you choose and add API costs.
+- This is a first release. The judges and the automatic token tracking have been tested
+  against simulated provider responses, not against the live Anthropic or OpenAI APIs.
+- LLM judges can be wrong, so use code-based checks where possible. Judge checks send the
+  question and answer to the provider you choose and add API costs.
+- Passing tests reduce risk but do not guarantee correct answers in production.
+- Increases in cost or latency are shown but do not fail a run. Use `max_cost` and
+  `max_seconds` for limits.
+- A timed-out synchronous call cannot be killed and may run until the command ends.
+- Masking is pattern-based and misses names and addresses in free text.
+- Recording works with ASGI applications such as FastAPI only.
 
 ## License
 

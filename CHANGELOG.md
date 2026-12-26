@@ -1,13 +1,15 @@
 # Changelog
 
-## [0.1.0] - unreleased
+## [0.0.1] - unreleased
 
-- `@case` and `expect()` with text, pattern, structured output, latency, cost and LLM judge checks
+First release.
+
+- `@case` and `expect()` with text, pattern, structured output, latency, cost and judge checks
 - Anthropic and OpenAI judges
-- `replayeval init`, `run`, `baseline` and `models`, with repeats and concurrency
-- Baseline comparison and Markdown pull request reports
-- FastAPI request recording with masking, sampling and size limits, and cases from recordings
-- Known failures, case timeouts, rate limit retries
-- Automatic Anthropic and OpenAI token tracking, and judge cost
-- Datasets, multi-turn conversations, baseline similarity, retrieval and tool call checks
-- HTML report and run history
+- `replayeval init`, `run`, `baseline`, `models` and `history`, with repeats and concurrency
+- Baseline comparison, with Markdown and HTML reports
+- Known failures, case timeouts and rate limit retries
+- Anthropic and OpenAI token tracking, and judge cost
+- Datasets, conversations, baseline similarity, retrieval and tool call checks
+- FastAPI request recording with masking, sampling and size limits
+- GitHub Action
