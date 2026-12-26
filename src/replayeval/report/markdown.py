@@ -43,4 +43,7 @@ def generate_markdown_report(rows: list[dict[str, Any]]) -> str:
         if row["now"] and not row["now"]["passed"]:
             lines += ["", f"**{_cell(row['name'])}**"]
             lines += [f"- {_cell(f)}" for f in row["now"]["failures"]]
+        if row["limits"]:
+            lines += ["", f"**{_cell(row['name'])}**"]
+            lines += [f"- {_cell(reason)}" for reason in row["limits"]]
     return "\n".join(lines) + "\n"

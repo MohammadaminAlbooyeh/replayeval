@@ -190,7 +190,7 @@ def run(
             summary = _execute(config, selected, keyword, model, before)
             if before is not None:
                 before = _in_scope(before, selected, keyword)
-            rows = compare(summary, before)
+            rows = compare(summary, before, config)
             save_run({"model": model, "cases": summary}, config.storage_dir, config.keep_runs)
             if markdown:
                 markdown.write_text(generate_markdown_report(rows), encoding="utf-8")

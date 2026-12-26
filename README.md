@@ -86,12 +86,12 @@ jobs:
   replayeval:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt    # your application's dependencies
-      - uses: MohammadaminAlbooyeh/replayeval@v0.0.1    # or pin a commit SHA
+      - uses: MohammadaminAlbooyeh/replayeval@v0.0.2    # or pin a commit SHA
         with:
           working-directory: "."
 ```
@@ -144,6 +144,9 @@ keep_runs = 100         # saved runs to keep
 judge = "anthropic"     # or "openai"
 # judge_model = "..."   # defaults: claude-opus-5-6, gpt-6.3-astra
 mask = true             # redact personal data in saved results
+# max_cost_increase = 0.2       # fail if a case costs over 20% more than the baseline
+# max_latency_increase = 0.5    # fail if a case takes over 50% longer
+# min_latency_delta = 0.5       # ...and at least this many seconds longer
 
 [prices]                # USD per million tokens: [input, output]
 "my-model" = [1.0, 5.0]
@@ -156,6 +159,13 @@ can run from any subfolder. With paths, `run` and `baseline` only touch those ca
 
 The judge reads `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. For another provider, subclass
 `replayeval.judge.BaseJudge` and pass an instance to `replayeval.set_judge()`.
+
+## Cost and latency limits
+
+With `max_cost_increase` or `max_latency_increase` set, a case that still passes but got
+too expensive or slow is reported as `over_limit`, and `run` exits with 1. If a cost limit
+is set and a cost that was known in the baseline is now unknown, that also counts. Time
+depends on the machine, so make the baseline where you compare it, or allow a wide margin.
 
 ## Known failures, timeouts and retries
 
@@ -287,8 +297,7 @@ function if you need more, and make sure you are allowed to record your users' r
 - LLM judges can be wrong, so use code-based checks where possible. Judge checks send the
   question and answer to the provider you choose and add API costs.
 - Passing tests reduce risk but do not guarantee correct answers in production.
-- Increases in cost or latency are shown but do not fail a run. Use `max_cost` and
-  `max_seconds` for limits.
+- Increases in cost or latency fail a run only if you set the limits above.
 - A timed-out synchronous call cannot be killed and may run until the command ends.
 - Masking is pattern-based and misses names and addresses in free text.
 - Recording works with ASGI applications such as FastAPI only.

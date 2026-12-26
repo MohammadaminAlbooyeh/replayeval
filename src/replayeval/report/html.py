@@ -69,6 +69,9 @@ def generate_html_report(
         if now and now["input"] is not None:
             parts.append(f"<p>Input</p><pre>{escape(_text(now['input']))}</pre>")
         parts.append(_table(["baseline answer", "new answer"], [[_answers(before), _answers(now)]]))
+        if row["limits"]:
+            parts.append("<ul>" + "".join(f"<li>{escape(x)}</li>" for x in row["limits"]))
+            parts.append("</ul>")
         if now and not now["passed"]:
             parts.append("<ul>" + "".join(f"<li>{escape(f)}</li>" for f in now["failures"]))
             parts.append("</ul>")
