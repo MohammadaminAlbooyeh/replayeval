@@ -26,4 +26,5 @@ jobs:
       - run: black --check src tests examples
       - run: mypy src
       - run: pytest --cov=replayeval
-      - run: replayeval run examples/fastapi_chatbot
+      - run: replayeval run
+        working-directory: examples/fastapi_chatbot
