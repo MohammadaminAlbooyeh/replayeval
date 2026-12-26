@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import Any
 
-BLOCKING = ("regressed", "failing", "removed")
+BLOCKING = ("regressed", "failing", "removed")  # "known" failures do not block
 
 
 def compare(current: dict[str, Any], baseline: dict[str, Any] | None) -> list[dict[str, Any]]:
     """Return one row per case. Both arguments map case names to summaries.
 
     Statuses: regressed (passed before, fails now), failing, removed, degraded
-    (still passing, lower pass rate), fixed, new, ok.
+    (still passing, lower pass rate), known (marked known_failure), fixed, new, ok.
     """
     before_all = baseline or {}
     rows = []
@@ -19,6 +19,8 @@ def compare(current: dict[str, Any], baseline: dict[str, Any] | None) -> list[di
         now, before = current.get(name), before_all.get(name)
         if now is None:
             status = "removed"
+        elif not now["passed"] and now.get("known_failure"):
+            status = "known"
         elif not now["passed"]:
             status = "regressed" if before and before["passed"] else "failing"
         elif before is None:

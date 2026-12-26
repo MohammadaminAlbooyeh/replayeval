@@ -30,6 +30,9 @@ class JudgeError(RuntimeError):
 class Verdict:
     passed: bool
     reason: str
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 def build_prompt(criteria: str, answer: str, question: Any = None) -> str:

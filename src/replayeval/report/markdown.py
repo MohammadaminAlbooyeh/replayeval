@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from replayeval.compare import BLOCKING
-from replayeval.report.console import format_cost
+from replayeval.report.console import format_cost, judge_line
 
 
 def _cell(text: str) -> str:
@@ -37,6 +37,8 @@ def generate_markdown_report(rows: list[dict[str, Any]]) -> str:
                 "changed" if row["answer_changed"] else "",
             )
         )
+    if line := judge_line(rows):
+        lines += ["", line]
     for row in rows:
         if row["now"] and not row["now"]["passed"]:
             lines += ["", f"**{_cell(row['name'])}**"]

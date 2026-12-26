@@ -13,6 +13,7 @@ from replayeval.judge.base import (
     build_prompt,
     parse_verdict,
 )
+from replayeval.tracking.sdk import read_usage
 
 DEFAULT_MODEL = "claude-opus-5-6"
 
@@ -43,4 +44,10 @@ class AnthropicJudge(BaseJudge):
         )
         if response.stop_reason != "end_turn":
             raise JudgeError(f"Judge stopped without a verdict: {response.stop_reason}")
-        return parse_verdict("".join(b.text for b in response.content if b.type == "text"))
+        verdict = parse_verdict("".join(b.text for b in response.content if b.type == "text"))
+        usage = read_usage(response, self.model)
+        if usage is not None:
+            verdict.model = usage.model
+            verdict.input_tokens = usage.input_tokens
+            verdict.output_tokens = usage.output_tokens
+        return verdict

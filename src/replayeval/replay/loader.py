@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from replayeval.case import case
+from replayeval.datasets import resolve
 
 
 @dataclass
@@ -42,8 +43,12 @@ def load_recordings(path: str) -> list[Recording]:
 
 
 def cases_from_recordings(path: str, func: Callable[[Any], Any]) -> int:
-    """Register one case per successful recording, calling func(recording.input)."""
-    recordings = [r for r in load_recordings(path) if 200 <= r.status < 300]
+    """Register one case per recording, calling func(recording.input).
+
+    Successful and server-error requests are used; rejected ones (4xx) are not.
+    """
+    source = str(resolve(path, func))
+    recordings = [r for r in load_recordings(source) if 200 <= r.status < 300 or r.status >= 500]
     for recording in recordings:
         case(recording.input, name=f"replay::{recording.path}::{recording.id}")(func)
     return len(recordings)

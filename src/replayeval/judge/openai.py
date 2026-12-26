@@ -13,6 +13,7 @@ from replayeval.judge.base import (
     build_prompt,
     parse_verdict,
 )
+from replayeval.tracking.sdk import read_usage
 
 DEFAULT_MODEL = "gpt-6.3-astra"
 
@@ -44,4 +45,10 @@ class OpenAIJudge(BaseJudge):
         )
         if response.status != "completed":
             raise JudgeError(f"Judge stopped without a verdict: {response.status}")
-        return parse_verdict(response.output_text)
+        verdict = parse_verdict(response.output_text)
+        usage = read_usage(response, self.model)
+        if usage is not None:
+            verdict.model = usage.model
+            verdict.input_tokens = usage.input_tokens
+            verdict.output_tokens = usage.output_tokens
+        return verdict

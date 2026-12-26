@@ -8,11 +8,33 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-_STYLES = {"regressed": "bold red", "failing": "red", "removed": "red", "degraded": "yellow"}
+_STYLES = {
+    "regressed": "bold red",
+    "failing": "red",
+    "removed": "red",
+    "degraded": "yellow",
+    "known": "yellow",
+}
 
 
 def format_cost(cost: float | None) -> str:
     return "-" if cost is None else f"${cost:.5f}"
+
+
+def judge_total(rows: list[dict[str, Any]]) -> float | None:
+    """What the judge cost in this run; None if nothing was judged or a price is unknown."""
+    judged = [r["now"] for r in rows if r["now"] and r["now"].get("judge_calls")]
+    costs = [s["judge_cost"] * s["runs"] for s in judged if s["judge_cost"] is not None]
+    return sum(costs) if judged and len(costs) == len(judged) else None
+
+
+def judge_line(rows: list[dict[str, Any]]) -> str | None:
+    calls = sum(r["now"].get("judge_calls", 0) for r in rows if r["now"])
+    if not calls:
+        return None
+    total = judge_total(rows)
+    cost = "cost unknown (add the judge model under [prices])" if total is None else f"${total:.5f}"
+    return f"Judge: {calls} calls, {cost}"
 
 
 def print_report(rows: list[dict[str, Any]], console: Console | None = None) -> None:
@@ -37,6 +59,8 @@ def print_report(rows: list[dict[str, Any]], console: Console | None = None) -> 
             style=_STYLES.get(row["status"]),
         )
     console.print(table)
+    if line := judge_line(rows):
+        console.print(line, markup=False)
     for row in rows:
         if row["now"] and not row["now"]["passed"]:
             console.print(f"\n[bold]{escape(row['name'])}[/bold]")

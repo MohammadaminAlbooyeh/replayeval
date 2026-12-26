@@ -14,6 +14,9 @@ class Case:
     input: Any = None
     repeats: int | None = None
     min_pass_rate: float | None = None
+    timeout: float | None = None
+    known_failure: str | None = None
+    file: str = ""
 
 
 @dataclass
@@ -35,6 +38,8 @@ class Result:
     cost: float | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    judge_cost: float | None = None
+    judge_calls: int = 0
 
     @property
     def passed(self) -> bool:

@@ -57,7 +57,15 @@ by git.
 | `matches_schema(Model)` | JSON or an object validates against a type or Pydantic model |
 | `judge(criteria)` | an LLM judge says the criteria are met |
 | `max_seconds(n)` | the case took at most `n` seconds, judge time excluded |
-| `max_cost(usd)` | the calls you reported cost at most `usd` |
+| `max_cost(usd)` | your application's LLM calls cost at most `usd` |
+| `similar_to_baseline(0.8)` | word overlap with the baseline answer is high enough |
+| `same_meaning_as_baseline()` | the judge says it matches the baseline answer |
+| `retrieved(*ids)`, `retrieved_only(*ids)` | the right documents were retrieved |
+| `called_tool(name, args)`, `not_called_tool(name)` | the right tool was, or was not, used |
+
+The two baseline checks pass when there is no baseline answer yet, including during
+`replayeval baseline`. `similar_to_baseline` compares wording, not meaning. In a case with
+several `expect` calls, the baseline answer is the last value passed to `expect`.
 
 ## Settings
 
@@ -68,6 +76,10 @@ paths = ["."]
 repeats = 3             # run each case several times
 min_pass_rate = 1.0     # share of runs that must pass
 concurrency = 4         # your application must be thread-safe above 1
+timeout = 120           # seconds per case; 0 disables
+retries = 2             # retries of a case that hits a rate limit
+auto_track = true       # track Anthropic and OpenAI SDK calls
+keep_runs = 100         # saved runs to keep
 judge = "anthropic"     # or "openai"
 # judge_model = "..."   # defaults: claude-opus-5-6, gpt-6.3-astra
 mask = true             # redact personal data in saved results
@@ -76,24 +88,85 @@ mask = true             # redact personal data in saved results
 "my-model" = [1.0, 5.0]
 ```
 
-A case can override them: `@case("...", repeats=5, min_pass_rate=0.8)`.
+A case can override them: `@case("...", repeats=5, min_pass_rate=0.8, timeout=30)`.
+
+The project root is the nearest folder with `replayeval.toml`, a baseline or `.git`, so you
+can run from any subfolder. With paths, `run` and `baseline` only touch those cases.
+
+## Known failures, timeouts and retries
+
+```python
+@case("...", known_failure="ticket 12: wrong currency")
+```
+
+A known failure is reported as `known` and does not block. When it starts passing it shows
+as `fixed`, so you can remove the mark.
+
+A case that exceeds its timeout fails. Python cannot kill a thread, so a stuck synchronous
+call is abandoned and may keep running until the command ends. When a case raises a rate
+limit or overload error, the whole case is run again (the SDKs also retry on their own).
+
+## Conversations, retrieval and tools
+
+```python
+from replayeval import Conversation, case, expect, record_retrieval, record_tool_call
+
+@case()
+def test_follow_up():
+    chat = Conversation(chatbot)          # chatbot(messages) -> str
+    expect(chat.say("Can I get a refund?")).contains("14")
+    expect(chat.say("And after that?")).judge("Consistent with the first answer")
+    expect(chat.transcript).retrieved("refund-policy.md").not_called_tool("issue_refund")
+```
+
+Your application reports what it did with `record_retrieval("refund-policy.md")` and
+`record_tool_call("issue_refund", {"order": 7})`. `not_called_tool` can only know about
+tools you report. Use `say_async` for an async application.
+
+## Datasets
+
+```python
+from replayeval import cases_from_dataset, expect
+
+def check(row):
+    expect(chatbot(row["question"])).contains(row["expected"])
+
+cases_from_dataset("questions.csv", check)     # or .json, .jsonl
+```
+
+Rows with an `id` use it as the case name. Pass `input_key="question"` to receive one
+column, and any `case()` option such as `repeats=3`.
 
 The judge reads `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. For another provider, subclass
 `replayeval.judge.BaseJudge` and pass an instance to `replayeval.set_judge()`.
 
 ## Cost tracking
 
-Your application reports each LLM call. Without this, cost is unknown and `max_cost` fails.
+Calls made with the Anthropic and OpenAI Python SDKs are tracked automatically. For other
+providers, report each call:
 
 ```python
-import replayeval
-
-replayeval.record_usage("claude-opus-5-6", response.usage.input_tokens,
-                        response.usage.output_tokens)
+replayeval.record_usage("my-model", input_tokens, output_tokens)   # or cost_usd=0.002
 ```
 
-Built-in prices cover a few Claude models; add others under `[prices]`, or pass `cost_usd=`.
-Judge calls are billed by your provider and are not included.
+Cost is shown as unknown, and `max_cost` fails, when any call cannot be priced: a model
+without a price, or a response without usage (raw responses and most streaming calls;
+Anthropic's `messages.stream()` is tracked). Report those with `record_usage`. The same
+applies to calls from your own threads while `concurrency` is above 1.
+
+Built-in prices cover a few Claude models; add others, including `gpt-6.3-astra` if you
+use the OpenAI judge, under `[prices]`. Cached tokens are priced slightly high. Judge cost
+is reported separately from your application's.
+
+## Reports and history
+
+```bash
+replayeval run --html report.html      # old and new answers side by side, plus history
+replayeval run --markdown report.md    # for a pull request
+replayeval history                     # earlier runs
+```
+
+History is kept in `.replayeval/runs/` on your machine and is not committed.
 
 ## Model comparison
 
@@ -115,6 +188,16 @@ from replayeval.replay.middleware import ReplayMiddleware
 
 app.add_middleware(ReplayMiddleware, paths=["/chat"])
 ```
+
+Requests that crash the application are recorded too. In production, limit what is kept:
+
+```python
+app.add_middleware(ReplayMiddleware, paths=["/chat"], sample_rate=0.05,
+                   max_file_bytes=10_000_000, max_files=5)
+```
+
+With several server processes, give each its own `storage_path`: rotation is not
+coordinated between processes.
 
 Requests and responses are appended to `.replayeval/recordings/requests.jsonl`. Review
 them, copy the ones you want to keep to a tracked file, and turn them into cases:

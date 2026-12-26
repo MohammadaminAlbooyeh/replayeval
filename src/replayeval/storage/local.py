@@ -29,11 +29,19 @@ def _write(path: Path, data: dict[str, Any]) -> None:
     temporary.replace(path)
 
 
-def save_run(data: dict[str, Any], base_dir: str) -> Path:
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    path = ensure_storage(base_dir) / "runs" / f"{stamp}.json"
-    _write(path, data)
+def save_run(data: dict[str, Any], base_dir: str, keep: int = 100) -> Path:
+    now = datetime.now(timezone.utc)
+    path = ensure_storage(base_dir) / "runs" / f"{now.strftime('%Y%m%dT%H%M%S%fZ')}.json"
+    _write(path, {**data, "created": now.isoformat(timespec="seconds")})
+    for old in sorted(path.parent.glob("*.json"))[:-keep]:
+        old.unlink()
     return path
+
+
+def load_history(base_dir: str, limit: int = 20) -> list[dict[str, Any]]:
+    """Saved runs, newest first."""
+    files = sorted((Path(base_dir) / "runs").glob("*.json"), reverse=True)[:limit]
+    return [json.loads(f.read_text(encoding="utf-8")) for f in files]
 
 
 def save_baseline(data: dict[str, Any], base_dir: str) -> Path:

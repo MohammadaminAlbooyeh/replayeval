@@ -23,6 +23,10 @@ class Config:
     judge_model: str | None = None
     storage_dir: str = ".replayeval"
     mask: bool = True
+    timeout: float = 120.0
+    retries: int = 2
+    auto_track: bool = True
+    keep_runs: int = 100
     prices: dict[str, list[float]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -30,6 +34,21 @@ class Config:
             raise ValueError("repeats and concurrency must be at least 1")
         if not 0 < self.min_pass_rate <= 1:
             raise ValueError("min_pass_rate must be above 0 and at most 1")
+        if self.timeout < 0 or self.retries < 0 or self.keep_runs < 1:
+            raise ValueError("timeout and retries cannot be negative; keep_runs is at least 1")
+
+
+def find_root(start: Path | None = None) -> Path:
+    """The project directory: the nearest one with a config, a baseline or .git."""
+    start = (start or Path.cwd()).resolve()
+    for directory in (start, *start.parents):
+        markers = ("replayeval.toml", ".replayeval/baseline.json", ".git")
+        if any((directory / m).exists() for m in markers):
+            return directory
+        project = directory / "pyproject.toml"
+        if project.exists() and "[tool.replayeval" in project.read_text(encoding="utf-8"):
+            return directory
+    return start
 
 
 def load_config(path: str | None = None) -> Config:

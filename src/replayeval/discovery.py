@@ -14,6 +14,10 @@ from replayeval.models import Case
 _SKIP = {"venv", "env", "node_modules", "build", "dist", "site-packages", "__pycache__"}
 
 
+# Folders of evaluation files loaded so far in this process.
+_loaded_directories: set[Path] = set()
+
+
 def discover_eval_files(paths: list[str], pattern: str = "eval_*.py") -> list[Path]:
     """Explicit files are taken as given; directories are searched for `pattern`."""
     found: set[Path] = set()
@@ -30,13 +34,38 @@ def discover_eval_files(paths: list[str], pattern: str = "eval_*.py") -> list[Pa
     return sorted(found)
 
 
+def _forget_shadowed(directory: Path, other_directories: set[Path]) -> None:
+    """Unload modules from another evaluation folder that share a name with ours.
+
+    Without this, the second folder's `from app import ...` would get the first
+    folder's app.py from sys.modules.
+    """
+    local = {p.stem for p in directory.glob("*.py")}
+    local |= {p.name for p in directory.iterdir() if p.is_dir() and any(p.glob("*.py"))}
+    for name, module in list(sys.modules.items()):
+        top = name.partition(".")[0]
+        file = getattr(module, "__file__", None)
+        if top not in local or not file:
+            continue
+        path = Path(file).resolve()
+        if not path.is_relative_to(directory) and any(
+            path.is_relative_to(other) for other in other_directories
+        ):
+            del sys.modules[name]
+
+
 def load_cases(paths: list[str]) -> dict[str, Case]:
     """Import every evaluation file and return the cases they register."""
     clear_cases()
-    for file in discover_eval_files(paths):
-        for directory in (str(file.parent), os.getcwd()):
-            if directory not in sys.path:
-                sys.path.insert(0, directory)
+    files = discover_eval_files(paths)
+    _loaded_directories.update(f.parent for f in files)
+    for file in files:
+        _forget_shadowed(file.parent, _loaded_directories)
+        # This file's folder is searched first, then the project root.
+        for directory in (os.getcwd(), str(file.parent)):
+            if directory in sys.path:
+                sys.path.remove(directory)
+            sys.path.insert(0, directory)
         module_name = f"replayeval_eval_{hashlib.sha1(str(file).encode()).hexdigest()[:10]}"
         spec = importlib.util.spec_from_file_location(module_name, file)
         if spec is None or spec.loader is None:
