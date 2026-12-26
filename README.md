@@ -10,16 +10,30 @@ reports the differences. It tests your application, not the language model on it
 LLM outputs vary from run to run, so exact-match tests are not enough, and checking changes
 by hand is slow and easy to skip.
 
-## Install
+## How it works
 
-Requires Python 3.10 or newer. From a clone of this repository:
-
-```bash
-pip install .                 # core
-pip install ".[anthropic]"    # also: ".[openai]", ".[fastapi]", or ".[all]"
+```mermaid
+flowchart TD
+    cases["Cases in eval_*.py files, datasets or recordings"] --> app["Your application"]
+    app --> checks["Checks on each answer"]
+    checks --> command{"Command"}
+    command -- "replayeval baseline" --> baseline[("baseline.json")]
+    command -- "replayeval run" --> compare["Compare with the baseline"]
+    baseline --> compare
+    compare --> report["Console, Markdown or HTML report"]
+    compare --> verdict{"Failing, regressed or removed case?"}
+    verdict -- "no" --> passed["Exit code 0"]
+    verdict -- "yes" --> failed["Exit code 1"]
 ```
 
-Once a release is on PyPI, `pip install replayeval` will work too. It is not there yet.
+## Install
+
+Requires Python 3.10 or newer.
+
+```bash
+pip install replayeval                 # core
+pip install "replayeval[anthropic]"    # also: [openai], [fastapi] or [all]
+```
 
 ## Quick start
 
@@ -45,11 +59,12 @@ replayeval baseline   # save the current behaviour
 replayeval run        # compare after a change
 ```
 
-To try it without an API key, use the included example, which has a fake model:
+To try it without an API key, clone the repository and use the example, which has a fake model:
 
 ```bash
-pip install ".[fastapi]"
-cd examples/fastapi_chatbot
+git clone https://github.com/MohammadaminAlbooyeh/replayeval.git
+cd replayeval/examples/fastapi_chatbot
+pip install "replayeval[fastapi]"
 replayeval run        # passes; edit the answer in app.py and run again to see a regression
 ```
 
@@ -76,7 +91,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt    # your application's dependencies
-      - uses: MohammadaminAlbooyeh/replayeval@main    # or pin a commit SHA
+      - uses: MohammadaminAlbooyeh/replayeval@v0.0.1    # or pin a commit SHA
         with:
           working-directory: "."
 ```
