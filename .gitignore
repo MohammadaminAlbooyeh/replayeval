@@ -124,8 +124,8 @@ dmypy.json
 .pyre/
 
 # replayeval local storage (.replayeval/baseline.json is committed)
-.replayeval/runs/
-.replayeval/recordings/
+**/.replayeval/runs/
+**/.replayeval/recordings/
 
 # OS
 .DS_Store

@@ -1,4 +1,4 @@
-"""Run from the repository root: replayeval run examples/fastapi_chatbot"""
+"""Run from this folder: replayeval run"""
 
 from app import chatbot
 
