@@ -1,8 +1,12 @@
-"""Token usage tracking."""
+"""Token usage."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 
-def count_tokens(text: str) -> int:
-    """Rough token count approximation."""
-    return len(text.split())
+
+@dataclass
+class Usage:
+    model: str = ""
+    input_tokens: int = 0
+    output_tokens: int = 0

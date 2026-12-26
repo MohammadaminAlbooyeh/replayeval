@@ -1,38 +1,63 @@
-"""Test decorator and registry for replayeval."""
+"""Test case decorator and registry."""
 
 from __future__ import annotations
 
-from typing import Callable, Dict, Optional
+import hashlib
+import inspect
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, TypeVar
 
 from replayeval.models import Case
 
+F = TypeVar("F", bound=Callable[..., Any])
 
-# Global registry of registered test cases
-_REGISTRY: Dict[str, Case] = {}
+_REGISTRY: dict[str, Case] = {}
 
 
-def case(name: Optional[str] = None) -> Callable:
-    """Decorator to register a function as a test case.
+def case(
+    input: Any = None,
+    *,
+    name: str | None = None,
+    repeats: int | None = None,
+    min_pass_rate: float | None = None,
+) -> Callable[[F], F]:
+    """Register a test case. `input` is passed to the function as its only argument.
 
-    Usage:
-        @case("my_case")
-        def my_case():
-            return {...}
+    @case("What is the refund period?")
+    def test_refund(question): ...
     """
 
-    def decorator(func: Callable) -> Callable:
-        key = name or func.__name__
-        _REGISTRY[key] = Case(name=key, func=func)
+    def decorator(func: F) -> F:
+        key = name or _default_name(func, input)
+        if key in _REGISTRY:
+            raise ValueError(f"Duplicate case name: {key!r}. Pass a unique name=.")
+        _REGISTRY[key] = Case(key, func, input, repeats, min_pass_rate)
+        func.__test__ = False  # type: ignore[attr-defined]  # not a pytest test
         return func
 
     return decorator
 
 
-def get_case(name: str) -> Optional[Case]:
-    """Retrieve a registered case by name."""
+def _default_name(func: Callable[..., Any], input: Any) -> str:
+    path = Path(inspect.getfile(func)).resolve()
+    if path.is_relative_to(Path.cwd()):
+        path = path.relative_to(Path.cwd())
+    else:
+        path = Path(path.name)
+    key = f"{path.with_suffix('').as_posix()}::{func.__name__}"
+    if input is not None:
+        key += f"[{hashlib.sha1(repr(input).encode()).hexdigest()[:8]}]"
+    return key
+
+
+def get_case(name: str) -> Case | None:
     return _REGISTRY.get(name)
 
 
-def list_cases() -> Dict[str, Case]:
-    """Return all registered test cases."""
+def list_cases() -> dict[str, Case]:
     return dict(_REGISTRY)
+
+
+def clear_cases() -> None:
+    _REGISTRY.clear()

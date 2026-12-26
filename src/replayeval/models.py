@@ -2,22 +2,41 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Optional
+from typing import Any
 
 
 @dataclass
 class Case:
     name: str
     func: Callable[..., Any]
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    input: Any = None
+    repeats: int | None = None
+    min_pass_rate: float | None = None
+
+
+@dataclass
+class Check:
+    kind: str
+    passed: bool
+    detail: str = ""
 
 
 @dataclass
 class Result:
+    """The outcome of one execution of a case."""
+
     case_name: str
-    output: Any
-    cost: Optional[float] = None
-    tokens: Optional[int] = None
-    passed: Optional[bool] = None
-    error: Optional[str] = None
+    output: Any = None
+    checks: list[Check] = field(default_factory=list)
+    error: str | None = None
+    seconds: float = 0.0
+    cost: float | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+    @property
+    def passed(self) -> bool:
+        # A run that checked nothing has not shown anything, so it does not pass.
+        return self.error is None and bool(self.checks) and all(c.passed for c in self.checks)
